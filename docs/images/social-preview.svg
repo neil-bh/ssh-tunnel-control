@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
+<title id="t">Tunnel Control</title><desc id="d">The Tunnel Control icon and name, with the words Keep your SSH tunnels up, checked and in view, and a footer reading A Windows tray app for SSH port forwards, open source under the MIT licence.</desc>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e1116"/><stop offset=".6" stop-color="#132033"/><stop offset="1" stop-color="#0f2a22"/></linearGradient>
+<radialGradient id="r" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#3fbf74" stop-opacity=".35"/><stop offset="1" stop-color="#3fbf74" stop-opacity="0"/></radialGradient></defs>
+<rect width="1280" height="640" fill="url(#g)"/>
+<circle cx="250" cy="290" r="230" fill="url(#r)"/>
+<circle cx="250" cy="290" r="190" fill="none" stroke="#ffffff" stroke-opacity=".05" stroke-width="2"/>
+<circle cx="250" cy="290" r="240" fill="none" stroke="#ffffff" stroke-opacity=".04" stroke-width="2"/>
+<g transform="translate(110 150) scale(0.2734375)"><rect x="32" y="32" width="960" height="960" rx="220" fill="#101318"/><rect x="32" y="32" width="960" height="960" rx="220" fill="none" stroke="#2a313b" stroke-width="8"/><rect x="170" y="760" width="684" height="26" rx="13" fill="#2a313b"/><path d="M 250 772 L 250 500 A 262 262 0 0 1 774 500 L 774 772" fill="none" stroke="#3fbf74" stroke-width="72" stroke-linejoin="round"/><circle class="dot" cx="512" cy="622" r="54" fill="#6aa8ff"/><circle cx="512" cy="622" r="92" fill="none" stroke="#6aa8ff" stroke-opacity="0.35" stroke-width="16"/></g>
+<text x="470" y="270" style="font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue','Nimbus Sans',Arial,sans-serif;font-size:84px;font-weight:700" fill="#eef2f7">Tunnel Control</text>
+<text x="474" y="336" style="font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue','Nimbus Sans',Arial,sans-serif;font-size:34px" fill="#b6c3d3">Keep your SSH tunnels up,</text>
+<text x="474" y="382" style="font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue','Nimbus Sans',Arial,sans-serif;font-size:34px" fill="#b6c3d3">checked and in view</text>
+<path d="M474 430h120" stroke="#6366f1" stroke-width="5" stroke-dasharray="10 14" stroke-linecap="round"/>
+<path d="M474 448h120" stroke="#0891b2" stroke-width="5" stroke-dasharray="10 14" stroke-linecap="round"/>
+<rect y="584" width="1280" height="56" fill="#080b0f"/>
+<path d="M0 584h1280" stroke="#ffffff" stroke-opacity=".08"/>
+<text x="640" y="620" text-anchor="middle" style="font-family:'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue','Nimbus Sans',Arial,sans-serif;font-size:22px" fill="#9aa8b9">A Windows tray app for SSH port forwards  ·  open source, MIT</text>
+</svg>

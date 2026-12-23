@@ -1,0 +1,44 @@
+name: Feature or idea
+description: Propose a change, a new check or a platform you would like supported.
+title: "[idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for thinking about this. Read the Status and roadmap section of the README first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem you have
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like to see
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Tunnels and forwards
+        - Checks
+        - The window or the tray
+        - Install or updates
+        - A version for another desktop (macOS, Linux)
+        - Documentation
+        - Not sure
+  - type: textarea
+    id: contract
+    attributes:
+      label: Does it change a file format, a flag or a brand.json field?
+      description: tunnels.json, settings.json, latest.json, the command-line flags or build/brand.json. Say which.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - label: I would like to work on this myself

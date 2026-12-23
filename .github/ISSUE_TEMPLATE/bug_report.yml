@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in the Tunnel Control app or the tools does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Remove private hostnames, IP addresses, user names, keys and tokens before you post,
+        including from logs. Security problems go through SECURITY.md, not here.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - A tunnel (start, stop, reconnect)
+        - A check (Rojo or connection)
+        - The window or the tray
+        - Install, uninstall or updates
+        - Build or tools
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tunnel Control version
+      description: From Help › About.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version, and the SSH server
+      description: For example Windows 11 24H2, and OpenSSH 9.6 on Ubuntu 24.04.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: The relevant lines from the Logs page or `ssh-<tunnel>.log` in `%LOCALAPPDATA%\TunnelControl\`. Replace hostnames, addresses and user names first.
+      render: text
