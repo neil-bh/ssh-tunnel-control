@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tunnel Control</title>
+<style>
+  /* Tunnel Control: a calm dashboard look on a Windows frame. Cool neutrals, one blue accent, status colours
+     that read at a glance, and two traffic colours used everywhere: indigo = sent (PC to tunnel), cyan = received. */
+  :root {
+    --bg: #eef1f6; --panel: #ffffff; --panel2: #f6f8fb; --line: #dde3eb; --line2: #edf1f6;
+    --text: #17202b; --muted: #5f6d7e; --input: #ffffff; --btn: #ffffff; --btnline: #ccd5e0;
+    --accent: #2563eb; --accent2: #1d4ed8; --sel: #e3edff; --selline: #b8cff9;
+    --ok: #16a34a; --warn: #d97706; --bad: #dc2626; --info: #2563eb; --grey: #8b97a6;
+    --tx: #6366f1; --rx: #0891b2;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --shadow-hi: 0 4px 14px rgba(16,24,40,.10);
+    --radius: 6px; --radius-lg: 10px; color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e131a; --panel: #151c25; --panel2: #1b2430; --line: #273242; --line2: #1f2935;
+    --text: #e6edf5; --muted: #93a1b3; --input: #10161e; --btn: #1d2733; --btnline: #334155;
+    --accent: #60a5fa; --accent2: #3b82f6; --sel: #172a45; --selline: #1e3a64;
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --info: #60a5fa; --grey: #6b7888;
+    --tx: #a5b4fc; --rx: #67e8f9;
+    --shadow: 0 1px 2px rgba(0,0,0,.4); --shadow-hi: 0 6px 18px rgba(0,0,0,.45);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: flex; flex-direction: column; overflow: hidden; user-select: none;
+    transition: background-color .25s, color .25s;
+  }
+  main { flex: 1; overflow: auto; padding: 14px 16px 16px; min-height: 0; }
+  .page { display: none; } .page.active { display: block; animation: fade-in .25s ease-out; }
+  h2 { font-size: 11px; margin: 18px 2px 8px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+  h2:first-child { margin-top: 0; }
+  button {
+    font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--btnline);
+    border-radius: var(--radius); padding: 5px 14px; min-width: 75px; cursor: pointer;
+    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .1s;
+  }
+  button:hover { background: var(--panel2); border-color: var(--grey); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; transform: none; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: var(--accent); border-color: var(--accent2); color: #fff; }
+  :root[data-theme="dark"] button.primary { color: #0b1220; }
+  button.primary:hover { background: var(--accent2); box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent); }
+  button.danger { color: var(--bad); }
+  button.danger:hover:not(:disabled) { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--btn)); }
+  button.small { padding: 3px 10px; min-width: 0; font-size: 12px; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    white-space: nowrap; background: color-mix(in srgb, currentColor 12%, transparent); border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  }
+  .pill.up, .pill.ok, .pill.good { color: var(--ok); }
+  .pill.starting, .pill.stopping, .pill.warn { color: var(--warn); }
+  .pill.down, .pill.bad, .pill.alert { color: var(--bad); }
+  .pill.stopped, .pill.grey, .pill.info { color: var(--grey); }
+  .muted { color: var(--muted); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hist { display: inline-flex; gap: 1px; align-items: flex-end; height: 14px; }
+  .hist span { display: inline-block; width: 3px; height: 14px; border-radius: 2px; background: var(--line); }
+  .hist span.on { background: var(--ok); opacity: .85; }
+  .hist span.off { background: var(--bad); height: 9px; opacity: .75; }
+  .hist span:last-child { animation: pop .4s ease-out; }
+  .test { margin: 10px 14px 12px; padding: 8px 12px; background: var(--panel2); border: 1px solid var(--line2); border-radius: var(--radius); font-size: 12.5px; animation: fade-in .3s ease-out; }
+  .test ul { margin: 4px 0 0; padding-left: 18px; }
+  .err { color: var(--bad); font-size: 12px; margin: 0 14px 8px; }
+  .err:empty { display: none; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+
+  /* Overview strip: totals and two minutes of live traffic */
+  .hero {
+    display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)) minmax(220px, 2.4fr); gap: 10px; margin-bottom: 6px;
+  }
+  .kpi, .spark-box {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+    padding: 10px 14px; min-width: 0;
+  }
+  .kpi .kv { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1.2; white-space: nowrap; }
+  .kpi .kv small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .kpi .kl { color: var(--muted); font-size: 11.5px; display: flex; align-items: center; gap: 6px; }
+  .kv.tx { color: var(--tx); } .kv.rx { color: var(--rx); }
+  .swatch { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .swatch.tx { background: var(--tx); } .swatch.rx { background: var(--rx); }
+  .spark-box { position: relative; padding: 8px 10px 6px; }
+  .spark-box .cap { position: absolute; left: 12px; top: 6px; font-size: 11px; color: var(--muted); }
+  #spark { width: 100%; height: 56px; display: block; margin-top: 10px; }
+
+  /* Tunnel cards */
+  .tcard {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+    margin-bottom: 12px; overflow: hidden; position: relative; animation: rise .35s ease-out both;
+    transition: box-shadow .2s, border-color .3s;
+  }
+  .tcard:hover { box-shadow: var(--shadow-hi); }
+  .tcard::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--grey); transition: background-color .4s; }
+  .tcard.s-up::before { background: var(--ok); }
+  .tcard.s-starting::before, .tcard.s-stopping::before { background: var(--warn); }
+  .tcard.s-down::before { background: var(--bad); }
+  .tcard.s-down { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+  .thead { display: flex; align-items: center; gap: 12px; padding: 12px 14px 4px 16px; flex-wrap: wrap; }
+  .ttitle { min-width: 0; flex: 0 1 auto; }
+  .ttitle .name, .ttitle .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ttitle .name { font-weight: 650; font-size: 14.5px; }
+  .ttitle .meta { color: var(--muted); font-size: 12px; }
+  .thead .spacer { flex: 1; }
+
+  /* Beacon: the tunnel's heartbeat. Breathes when up, blinks while connecting, throbs red when down. */
+  .beacon { position: relative; width: 12px; height: 12px; flex: none; }
+  .beacon i { position: absolute; inset: 0; border-radius: 50%; background: var(--grey); transition: background-color .3s; }
+  .beacon::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; }
+  .s-up .beacon i { background: var(--ok); }
+  .s-up .beacon::after { border-color: var(--ok); animation: ripple 2.4s ease-out infinite; }
+  .s-starting .beacon i, .s-stopping .beacon i { background: var(--warn); animation: blink .9s ease-in-out infinite; }
+  .s-down .beacon i { background: var(--bad); animation: throb 1.2s ease-in-out infinite; }
+
+  /* The SSH link: This PC ── animated wire ── host */
+  .link { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0; padding: 4px 16px 10px; }
+  .node {
+    display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    background: var(--panel2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap;
+  }
+  .node svg { width: 13px; height: 13px; }
+  .s-up .node { color: var(--text); }
+  .linkcv { width: 100%; height: 26px; display: block; }
+  .linkcap { grid-column: 1 / -1; text-align: center; font-size: 11px; color: var(--muted); margin-top: -2px; min-height: 15px; }
+
+  /* Forward rows share one grid, so every card's columns line up */
+  .fgrid { display: grid; grid-template-columns: minmax(140px, 1.25fr) minmax(120px, 1fr) minmax(90px, 1.6fr) 60px 104px 40px 100px; gap: 0 12px; align-items: center; }
+  .fhead { padding: 6px 14px 6px 16px; background: var(--panel2); border-top: 1px solid var(--line2); border-bottom: 1px solid var(--line2);
+           color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .frow { padding: 7px 14px 7px 16px; border-bottom: 1px solid var(--line2); transition: background-color .2s; }
+  .frow:last-child { border-bottom: none; }
+  .frow:hover { background: var(--panel2); }
+  .frow > div { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .frow > .fname { display: flex; align-items: center; gap: 8px; overflow: visible; }
+  .fname .lbl b, .fname .lbl small { overflow: hidden; text-overflow: ellipsis; }
+  .fname b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .fname small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .fname .lbl { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: var(--grey); flex: none; transition: background-color .3s; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .dot.ping::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid currentColor; animation: ripple .9s ease-out; }
+  .dot.ok { color: var(--ok); } .dot.warn { color: var(--warn); } .dot.bad { color: var(--bad); }
+  .lane { width: 100%; height: 22px; display: block; }
+  .traffic { line-height: 1.2; font-size: 12px; }
+  .traffic .tx { color: var(--tx); } .traffic .rx { color: var(--rx); }
+  .conns { font-weight: 600; }
+  .conns.live { color: var(--accent); }
+
+  /* Logs */
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  input, select, textarea {
+    font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--btnline);
+    border-radius: var(--radius); padding: 4px 8px; user-select: text; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  input[type=search] { min-width: 14rem; }
+  pre.log {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+    padding: 10px 12px; margin: 0; font: 12.5px/1.55 "Cascadia Mono", Consolas, monospace;
+    max-height: calc(100vh - 150px); overflow: auto; user-select: text; white-space: pre-wrap;
+  }
+  .lvl-alert { color: var(--bad); } .lvl-warn { color: var(--warn); } .lvl-good { color: var(--ok); }
+  .lvl-info { color: var(--text); }
+  /* Options and dialogs: the standard Windows dialog, buttons along the bottom right */
+  .form { display: grid; grid-template-columns: 9rem 1fr; gap: 8px 12px; align-items: center; }
+  .form .hint { grid-column: 2; color: var(--muted); font-size: 12px; margin-top: -4px; }
+  .radio { display: flex; gap: 14px; }
+  .radio label, .check { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .group { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 0; }
+  .group .caption { font-weight: 600; margin-bottom: 4px; }
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+    padding: 0; width: min(680px, 94vw); user-select: text; box-shadow: 0 18px 50px rgba(0,0,0,.28);
+  }
+  dialog[open] { animation: dlg-in .18s ease-out; }
+  dialog::backdrop { background: rgba(10,15,25,.35); backdrop-filter: blur(2px); }
+  dialog .body { padding: 18px 20px; display: grid; gap: 10px; }
+  dialog h3 { margin: 0; font-size: 16px; font-weight: 650; }
+  dialog .foot { display: flex; justify-content: flex-end; gap: 8px; background: var(--panel2); padding: 12px 20px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+  .fwd-row { display: grid; grid-template-columns: 1.4fr .7fr .7fr 1fr auto auto; gap: 6px; margin-bottom: 6px; }
+  .fwd-row input { width: 100%; }
+  .fwd-head { display: grid; grid-template-columns: 1.4fr .7fr .7fr 1fr auto auto; gap: 6px; color: var(--muted); font-size: 12px; }
+  /* Status bar */
+  footer { display: flex; align-items: center; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; }
+  footer > div { padding: 5px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  footer > div + div { border-left: 1px solid var(--line); }
+  footer .grow { flex: 1; min-width: 0; }
+  footer .brandmark { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--muted); }
+  footer .brandmark[hidden] { display: none; }
+  footer .brandmark img { width: 18px; height: 18px; border-radius: 4px; }
+  #status.flash { animation: flash 1.2s ease-out; }
+  /* Update banner: shown when a newer release is ready; nothing installs without a click. */
+  .updbar { display: flex; align-items: center; gap: 8px; padding: 8px 16px; color: #fff;
+            background: linear-gradient(90deg, var(--accent2), var(--tx)); animation: slide-down .35s ease-out; }
+  .updbar[hidden] { display: none; }
+  .updbar .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .updbar button { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); color: #fff; }
+  .updbar button.primary { background: #fff; color: var(--accent2); border-color: #fff; }
+
+  @keyframes ripple { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(2.8); opacity: 0; } }
+  @keyframes blink { 50% { opacity: .3; } }
+  @keyframes throb { 50% { transform: scale(.7); opacity: .55; } }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { transform: scaleY(.2); } to { transform: none; } }
+  @keyframes dlg-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes slide-down { from { transform: translateY(-100%); } to { transform: none; } }
+  @keyframes flash { 0% { background: var(--sel); } 100% { background: transparent; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  }
+  @media (max-width: 1000px) { .hero { grid-template-columns: repeat(4, 1fr); } .spark-box { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<div class="updbar" id="updBar" hidden>
+  <span class="grow" id="updText"></span>
+  <button id="updNow" class="primary small">Update now</button>
+  <button id="updLater" class="small">Later</button>
+</div>
+<main>
+  <section class="page active" id="page-tunnels">
+    <section class="hero">
+      <div class="kpi"><div class="kv" id="k-up">0</div><div class="kl">tunnels connected</div></div>
+      <div class="kpi"><div class="kv" id="k-fwd">0</div><div class="kl">forwards healthy</div></div>
+      <div class="kpi"><div class="kv tx" id="k-tx">0 B/s</div><div class="kl"><span class="swatch tx"></span>sending now</div></div>
+      <div class="kpi"><div class="kv rx" id="k-rx">0 B/s</div><div class="kl"><span class="swatch rx"></span>receiving now</div></div>
+      <div class="spark-box"><span class="cap">Traffic, last 2 minutes<span id="spark-peak"></span></span><canvas id="spark"></canvas></div>
+    </section>
+    <div id="tunnel-list"></div>
+  </section>
+
+  <section class="page" id="page-logs">
+    <div class="toolbar">
+      <input type="search" id="log-filter" placeholder="Filter lines">
+      <select id="log-level">
+        <option value="">All levels</option>
+        <option value="alert">Alerts</option>
+        <option value="warn">Warnings and above</option>
+        <option value="good">Good news</option>
+      </select>
+      <span class="muted" id="log-meta"></span>
+      <span style="flex:1"></span>
+      <button id="btn-clear-events" class="small">Clear recent events</button>
+    </div>
+    <pre class="log" id="log-view"></pre>
+  </section>
+</main>
+
+<footer>
+  <div class="grow" id="status">Ready</div>
+  <div id="paused" style="display:none">Checks paused</div>
+  <div id="summary"></div>
+  <div class="brandmark" id="brandmark" hidden><img src="/emblem-64.png" alt=""><span data-publisher></span></div>
+</footer>
+
+<!-- File › Add tunnel… and the Edit button -->
+<dialog id="dlg">
+  <div class="body">
+    <h3 id="dlg-title">Add tunnel</h3>
+    <div class="form" style="grid-template-columns: 9rem 1fr">
+      <div>Name</div><div><input id="f-name" style="width:100%"></div>
+      <div>Group</div><div><input id="f-group" list="group-list" style="width:100%"><datalist id="group-list"></datalist></div>
+      <div>SSH host</div><div><input id="f-host" style="width:100%"></div>
+      <div></div><div class="check"><input type="checkbox" id="f-auto"><label for="f-auto">Start when the app opens</label></div>
+    </div>
+    <h2 style="margin:4px 0 0">Forwards</h2>
+    <div class="fwd-head"><div>Name</div><div>Local port</div><div>Remote port</div><div>Rojo project (optional)</div><div>On</div><div></div></div>
+    <div id="fwd-rows"></div>
+    <div><button id="btn-add-fwd" class="small">Add forward</button></div>
+    <div class="err" id="dlg-err"></div>
+  </div>
+  <div class="foot">
+    <button id="dlg-save" class="primary">Save</button>
+    <button id="dlg-cancel">Cancel</button>
+  </div>
+</dialog>
+
+<!-- Help › About -->
+<dialog id="aboutDlg">
+  <div class="body">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+      <img src="/emblem-256.png" alt="" style="width:84px;height:84px;border-radius:10px;flex:none">
+      <div>
+        <h3>Tunnel Control</h3>
+        <div class="muted" id="aboutVersion"></div>
+        <p style="margin:8px 0 0">Keeps your SSH tunnels up and running.</p>
+        <p class="muted" style="margin:8px 0 0" id="aboutUpdate"></p>
+        <p class="muted" style="margin:10px 0 0" id="aboutPublisher" data-publisher hidden></p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><button id="aboutOk" class="primary">OK</button><button id="aboutCheck">Check for updates</button></div>
+</dialog>
+
+<!-- Help › Roll back to the previous version… -->
+<dialog id="rbDlg">
+  <div class="body">
+    <h3>Roll back</h3>
+    <p>Go back to the previous version? Tunnel Control will restart, and your tunnels will reconnect by themselves.</p>
+  </div>
+  <div class="foot"><button id="rbYes" class="primary">Roll back</button><button id="rbNo">Cancel</button></div>
+</dialog>
+
+<!-- Tools › Options… -->
+<dialog id="optDlg">
+  <form id="optForm" method="dialog">
+    <div class="body">
+      <h3>Options</h3>
+      <div class="group">
+        <div class="caption">Appearance</div>
+        <div class="radio" id="theme-radio">
+          <label><input type="radio" name="theme" value="system"> System</label>
+          <label><input type="radio" name="theme" value="light"> Light</label>
+          <label><input type="radio" name="theme" value="dark"> Dark</label>
+        </div>
+      </div>
+      <div class="group">
+        <div class="caption">Checks</div>
+        <div class="form">
+          <div>Check interval (seconds)</div>
+          <div><input type="number" id="set-poll" min="5" max="600" style="width:8rem"></div>
+          <div class="hint" style="grid-column:2;color:var(--muted);font-size:12px">How often each running forward is checked. Between 5 and 600 seconds.</div>
+          <div>Default SSH host</div>
+          <div><input type="text" id="set-host" style="width:16rem" placeholder="my-server"></div>
+          <div class="hint" style="grid-column:2;color:var(--muted);font-size:12px">Filled in when you add a tunnel. Must be an alias in your ssh config.</div>
+        </div>
+      </div>
+      <div class="group">
+        <div class="caption">Window</div>
+        <label class="check"><input type="checkbox" id="set-close-tray"> <span>Closing the window (X or Alt+F4) keeps the app in the system tray</span></label>
+        <label class="check"><input type="checkbox" id="set-min-tray"> <span>Minimising hides the window to the system tray (otherwise it goes to the taskbar)</span></label>
+        <div class="hint" style="color:var(--muted);font-size:12px">File › Exit and the tray's Quit always close the app.</div>
+      </div>
+      <div class="group">
+        <div class="caption">Startup</div>
+        <label class="check"><input type="checkbox" id="set-tray"> <span>Start in the system tray (no window at launch)</span></label>
+      </div>
+      <div class="err" id="set-msg"></div>
+    </div>
+    <div class="foot">
+      <button type="submit" class="primary" id="optOk">OK</button>
+      <button type="button" id="optCancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { Call, Events } from "/wails/runtime.js";
+
+const SERVICE = "main.TunnelService.";
+const call = (name, ...args) => Call.ByName(SERVICE + name, ...args);
+
+let snap = null;
+let editing = null;        // tunnel id being edited, "" for a new one
+const testResults = {};    // id -> last test result, shown until the next test
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// say puts a message in the status bar (the standard place for a result), and it stays until the next message.
+function say(msg) {
+  const el = document.getElementById("status");
+  el.textContent = msg || "Ready";
+  el.classList.remove("flash"); void el.offsetWidth; if (msg) el.classList.add("flash");
+}
+
+function bytes(n) {
+  if (!n || n < 0) return "0 B";
+  const u = ["B", "KB", "MB", "GB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n.toFixed(0) : n.toFixed(1)) + " " + u[i];
+}
+
+function span(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  if (sec >= 3600) return `${Math.floor(sec / 3600)}h ${String(Math.floor(sec / 60) % 60).padStart(2, "0")}m`;
+  if (sec >= 60) return `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, "0")}s`;
+  return `${sec}s`;
+}
+
+// ---- theme -------------------------------------------------------------
+const media = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(pref) {
+  const mode = pref === "system" ? (media.matches ? "dark" : "light") : pref;
+  document.documentElement.dataset.theme = mode;
+}
+media.addEventListener?.("change", () => { if (snap?.settings?.theme === "system") applyTheme("system"); });
+
+// ---- pages (switched from View › Tunnels / Logs) --------------------------
+function showPage(name) {
+  if (name !== "logs") name = "tunnels";
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === "page-" + name));
+  window.history.replaceState(null, "", "#" + name); // no element has the id "tunnels" or "logs", so this never scrolls
+  if (name === "logs") refreshLog();
+}
+Events.On("menu-page", ev => showPage(ev.data));
+
+// ---- tunnels page --------------------------------------------------------
+// The cards are built once and then updated in place every second, so the animations run smoothly. Every moving
+// thing on this page is driven by real data: particles = bytes per second actually relayed (indigo sent, cyan
+// received), the ring that runs out and back = a health check that just happened, the beacon = the SSH state.
+function pill(kind, text) { return `<span class="pill ${kind}" title="${esc(text)}">${esc(text)}</span>`; }
+
+function statePill(t) {
+  switch (t.state) {
+    case "up": return pill("up", "Connected");
+    case "starting": return pill("starting", "Connecting");
+    case "stopping": return pill("stopping", "Stopping");
+    case "down": return pill("down", t.nextRetryIn > 0 ? `Retrying in ${t.nextRetryIn}s` : "Retrying");
+    default: return pill("stopped", "Stopped");
+  }
+}
+
+// forwardHealth is the one-word state of a forward: ok, warn, bad or off. It colours the dot and the lane.
+function forwardHealth(t, f) {
+  if (f.disabled || !t.wanted) return "off";
+  if (!f.listening) return "warn";
+  if (!f.expect) return "ok";
+  if (f.rojo && f.expectOk === true) return "ok";
+  return "bad";
+}
+
+function forwardStatus(t, f) {
+  if (f.disabled) return pill("stopped", "Disabled");
+  if (!f.listening) return t.wanted ? pill("warn", "Not listening") : pill("stopped", "Stopped");
+  if (!f.expect) return pill("good", "Listening");
+  if (f.rojo && f.expectOk === true) return pill("good", `Rojo OK · ${f.project}`);
+  if (f.rojo && f.expectOk === false) return pill("alert", `WRONG PROJECT: ${f.project}`);
+  return pill("bad", "Rojo unreachable");
+}
+
+function histHTML(h) {
+  if (!h) return `<span class="muted">—</span>`;
+  return `<span class="hist" title="Last ${h.length} checks, newest on the right">${[...h].map(c => `<span class="${c === "#" ? "on" : "off"}"></span>`).join("")}</span>`;
+}
+
+function testPanel(res) {
+  if (!res) return "";
+  const ssh = res.sshOk
+    ? `SSH connects (${(res.sshMs / 1000).toFixed(2)} s)`
+    : `SSH failed: ${esc(res.sshErr || "unknown error")}`;
+  const rows = (res.forwards || []).map(f => {
+    const kind = { "rojo-ok": "good", open: "good", "wrong-project": "alert", closed: "warn", "no-answer": "bad", "rojo-down": "bad", stopped: "stopped" }[f.status] || "info";
+    const ms = f.ms ? ` · ${f.ms} ms` : "";
+    return `<li>${esc(f.name)} (${f.port}): ${pill(kind, f.status)} <span class="muted">${esc(f.detail)}${ms}</span></li>`;
+  }).join("");
+  return `<div class="test"><div><strong>Test at ${esc(res.at)}</strong> · ${res.sshOk ? pill("good", "SSH OK") : pill("bad", "SSH failed")} ${esc(ssh)}</div><ul>${rows}</ul></div>`;
+}
+
+const ICON_PC = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></svg>`;
+const ICON_HOST = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="1.8" width="12" height="5.2" rx="1"/><rect x="2" y="9" width="12" height="5.2" rx="1"/><path d="M4.5 4.4h.01M4.5 11.6h.01" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+
+const testing = new Set();   // tunnel ids with a Test connection running
+const cards = new Map();     // tunnel id -> { el, link, lanes: [{ row, model, checked }] }
+let structSig = "";
+
+// put writes HTML only when it changed, so hover states and running animations are left alone.
+function put(el, html) { if (el && el._h !== html) { el._h = html; el.innerHTML = html; } }
+function setText(el, text) { if (el && el.textContent !== text) el.textContent = text; }
+
+function sigOf(s) {
+  return JSON.stringify(s.tunnels.map(t => [t.id, t.name, t.group, t.host, t.forwards.map(f => [f.name, f.port, f.remotePort])]));
+}
+
+function actionsHTML(t, running) {
+  const id = esc(t.id);
+  return `${running
+      ? `<button class="small" data-act="stop" data-id="${id}">■ Stop</button>`
+      : `<button class="small primary" data-act="start" data-id="${id}">▶ Start</button>`}
+    <button class="small" data-act="test" data-id="${id}" ${testing.has(t.id) ? "disabled" : ""}>${testing.has(t.id) ? "Testing…" : "Test connection"}</button>
+    <button class="small" data-act="edit" data-id="${id}">Edit</button>
+    <button class="small danger" data-act="delete" data-id="${id}" ${running ? "disabled" : ""}>Delete</button>`;
+}
+
+function buildTunnels() {
+  const host = document.getElementById("tunnel-list");
+  for (const c of cards.values()) { unwatch(c.link); c.lanes.forEach(l => unwatch(l.model)); }
+  cards.clear();
+  if (!snap.tunnels.length) {
+    host.innerHTML = `<div class="empty">No tunnels yet. Choose <strong>File › Add tunnel</strong> to create one.</div>`;
+    return;
+  }
+  const groups = {};
+  for (const t of snap.tunnels) (groups[t.group || "Ungrouped"] ??= []).push(t);
+  let html = "", n = 0;
+  for (const [g, list] of Object.entries(groups)) {
+    html += `<h2>${esc(g)}</h2>`;
+    for (const t of list) {
+      const rows = t.forwards.map((f, i) => `
+        <div class="frow fgrid" data-fi="${i}">
+          <div class="fname"><span class="dot" data-b="dot"></span><span class="lbl"><b>${esc(f.name)}</b><small>localhost:${f.port} → ${f.remotePort}</small></span></div>
+          <div data-b="st" class="stcell"></div>
+          <div><canvas class="lane" data-b="lane"></canvas></div>
+          <div class="num" data-b="lat"></div>
+          <div class="num traffic" data-b="tr"></div>
+          <div class="num conns" data-b="conns" title="Open connections through this forward"></div>
+          <div data-b="hist"></div>
+        </div>`).join("");
+      html += `<article class="tcard" data-id="${esc(t.id)}" style="animation-delay:${Math.min(n++ * 40, 240)}ms">
+        <header class="thead">
+          <span class="beacon"><i></i></span>
+          <div class="ttitle"><div class="name">${esc(t.name)}</div><div class="meta" data-b="meta"></div></div>
+          <span data-b="pill"></span>
+          <span class="spacer"></span>
+          <div class="bar" data-b="actions"></div>
+        </header>
+        <div class="link">
+          <span class="node">${ICON_PC} This PC</span>
+          <canvas class="linkcv" data-b="link"></canvas>
+          <span class="node">${ICON_HOST} ${esc(t.host)}</span>
+          <div class="linkcap" data-b="linkcap"></div>
+        </div>
+        <div class="err" data-b="err"></div>
+        ${t.forwards.length ? `<div class="fhead fgrid"><div>Forward</div><div>Status</div><div>Live traffic</div><div class="num">Latency</div><div class="num">Sent · received</div><div class="num">Conns</div><div>Checks</div></div>` : ""}
+        ${rows}
+        <div data-b="test"></div>
+      </article>`;
+    }
+  }
+  host.innerHTML = html;
+  for (const el of host.querySelectorAll(".tcard")) {
+    const c = { el, link: watch(el.querySelector('[data-b="link"]'), "link"), lanes: [] };
+    for (const row of el.querySelectorAll(".frow")) {
+      c.lanes.push({ row, model: watch(row.querySelector('[data-b="lane"]'), "lane"), checked: null });
+    }
+    cards.set(el.dataset.id, c);
+  }
+}
+
+function updateCard(t) {
+  const c = cards.get(t.id);
+  if (!c) return;
+  const q = b => c.el.querySelector(`[data-b="${b}"]`);
+  const running = t.state === "up" || t.state === "starting" || t.state === "down" || t.state === "stopping";
+  c.el.className = `tcard s-${t.state}`;
+  setText(q("meta"), [t.host, t.state === "up" ? `up ${span(t.upSec)}` : "", t.autoStart ? "starts with the app" : ""].filter(Boolean).join(" · "));
+  put(q("pill"), statePill(t));
+  put(q("actions"), actionsHTML(t, running));
+  put(q("err"), t.lastError && t.state !== "up" ? esc(t.lastError) : "");
+  put(q("test"), testPanel(testResults[t.id] || t.lastTest));
+
+  let tx = 0, rx = 0, lats = [], conns = 0, pinged = false, pingOk = true;
+  t.forwards.forEach((f, i) => {
+    const lane = c.lanes[i];
+    if (!lane) return;
+    const r = lane.row, h = forwardHealth(t, f);
+    const dot = r.querySelector('[data-b="dot"]');
+    dot.classList.remove("ok", "warn", "bad");
+    if (h !== "off") dot.classList.add(h);
+    put(r.querySelector('[data-b="st"]'), forwardStatus(t, f));
+    setText(r.querySelector('[data-b="lat"]'), f.latencyMs >= 0 ? `${f.latencyMs} ms` : "—");
+    put(r.querySelector('[data-b="tr"]'), `<span class="tx">↑ ${bytes(f.bytesIn)}</span><br><span class="rx">↓ ${bytes(f.bytesOut)}</span>`);
+    const ce = r.querySelector('[data-b="conns"]');
+    setText(ce, String(f.connections));
+    ce.classList.toggle("live", f.connections > 0);
+    put(r.querySelector('[data-b="hist"]'), histHTML(f.history));
+    Object.assign(lane.model, { state: h, tx: h === "off" ? 0 : f.rateIn, rx: h === "off" ? 0 : f.rateOut });
+    // A new check time means a check really ran: send a ring down the wire and back, and ripple the dot.
+    if (f.checked && lane.checked !== null && f.checked !== lane.checked && h !== "off") {
+      lane.model.pings = lane.model.pings.slice(-3);  // the page may be hidden, so the draw loop is not trimming
+      lane.model.pings.push({ t0: performance.now(), ok: h === "ok" });
+      dot.classList.remove("ping"); void dot.offsetWidth; dot.classList.add("ping");
+      pinged = true; pingOk = pingOk && h === "ok";
+    }
+    lane.checked = f.checked || "";
+    if (h !== "off") { tx += f.rateIn; rx += f.rateOut; conns += f.connections; }
+    if (f.latencyMs >= 0) lats.push(f.latencyMs);
+  });
+  Object.assign(c.link, { state: t.state, tx, rx });
+  if (pinged) { c.link.pings = c.link.pings.slice(-3); c.link.pings.push({ t0: performance.now(), ok: pingOk }); }
+  const cap = t.state === "up"
+    ? [`SSH connected`, lats.length ? `${Math.round(lats.reduce((a, b) => a + b, 0) / lats.length)} ms` : "", conns ? `${conns} open connection${conns === 1 ? "" : "s"}` : "", (tx || rx) ? `↑ ${bytes(tx)}/s  ↓ ${bytes(rx)}/s` : "idle"].filter(Boolean).join(" · ")
+    : t.state === "starting" ? "Connecting over SSH…"
+    : t.state === "down" ? (t.nextRetryIn > 0 ? `Link down · reconnecting in ${t.nextRetryIn}s` : "Link down · reconnecting…")
+    : t.state === "stopping" ? "Closing the link…" : "Not connected";
+  setText(q("linkcap"), cap);
+}
+
+// ---- overview: totals and a two-minute traffic chart -----------------------
+const spark = { tx: [], rx: [], max: 120 };
+function renderHero() {
+  const ts = snap.tunnels;
+  const up = ts.filter(t => t.state === "up").length;
+  let fw = 0, fwOk = 0, tx = 0, rx = 0;
+  for (const t of ts) for (const f of t.forwards) {
+    if (f.disabled || !t.wanted) continue;
+    fw++; if (forwardHealth(t, f) === "ok") fwOk++;
+    tx += f.rateIn; rx += f.rateOut;
+  }
+  put(document.getElementById("k-up"), `${up}<small> / ${ts.length}</small>`);
+  put(document.getElementById("k-fwd"), `${fwOk}<small> / ${fw}</small>`);
+  setText(document.getElementById("k-tx"), `${bytes(tx)}/s`);
+  setText(document.getElementById("k-rx"), `${bytes(rx)}/s`);
+  spark.tx.push(tx); spark.rx.push(rx);
+  if (spark.tx.length > spark.max) { spark.tx.shift(); spark.rx.shift(); }
+  drawSpark();
+}
+
+function drawSpark() {
+  const cv = document.getElementById("spark");
+  const ctx = fit(cv);
+  if (!ctx) return;
+  const w = cv.clientWidth, h = cv.clientHeight, col = colours();
+  ctx.clearRect(0, 0, w, h);
+  const peak = Math.max(1024, ...spark.tx, ...spark.rx);
+  const step = w / (spark.max - 1);
+  const y = v => h - 3 - (Math.log1p(v) / Math.log1p(peak)) * (h - 8);
+  ctx.strokeStyle = col.line2; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h - 2.5); ctx.lineTo(w, h - 2.5); ctx.stroke();
+  for (const [key, c] of [["rx", col.rx], ["tx", col.tx]]) {
+    const d = spark[key], x0 = w - (d.length - 1) * step;
+    if (d.length < 2) continue;
+    ctx.beginPath();
+    d.forEach((v, i) => i ? ctx.lineTo(x0 + i * step, y(v)) : ctx.moveTo(x0, y(v)));
+    ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.lineTo(w, h); ctx.lineTo(x0, h); ctx.closePath();
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, c + "55"); g.addColorStop(1, c + "00");
+    ctx.fillStyle = g; ctx.fill();
+  }
+  setText(document.getElementById("spark-peak"), peak > 1024 ? ` · peak ${bytes(peak)}/s` : "");
+}
+
+function renderTunnels() {
+  if (!snap) return;
+  renderHero();
+  const sig = sigOf(snap);
+  if (sig !== structSig) { structSig = sig; buildTunnels(); }
+  for (const t of snap.tunnels) updateCard(t);
+}
+
+// ---- the animation loop ----------------------------------------------------
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const watched = new Set();
+function watch(cv, kind) {
+  const m = { cv, kind, state: "stopped", tx: 0, rx: 0, parts: [], pings: [], acc: { tx: Math.random(), rx: Math.random() }, dash: 0 };
+  watched.add(m);
+  return m;
+}
+function unwatch(m) { watched.delete(m); }
+
+let colourCache = null, colourTheme = "";
+function colours() {
+  const theme = document.documentElement.dataset.theme;
+  if (colourCache && colourTheme === theme) return colourCache;
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  colourTheme = theme;
+  return colourCache = { tx: v("--tx"), rx: v("--rx"), ok: v("--ok"), warn: v("--warn"), bad: v("--bad"), grey: v("--grey"),
+    line: v("--line"), line2: v("--line2"), accent: v("--accent"), muted: v("--muted"), panel: v("--panel") };
+}
+
+// fit sizes a canvas to its box at the screen's pixel density and returns a context drawing in CSS pixels.
+function fit(cv) {
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!w || !h) return null;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return ctx;
+}
+
+// Particles per second for a byte rate: about one for a trickle, up to 10 for a flood (log scale, so both read).
+function perSecond(rate) { return rate <= 0 ? 0 : Math.min(10, 0.8 + Math.log2(1 + rate / 1024) * 1.1); }
+
+function stepModel(m, dt, w) {
+  const travel = m.kind === "link" ? 1.3 : 1.05;   // seconds to cross
+  if (!reduceMotion.matches) {
+    for (const dir of ["tx", "rx"]) {
+      m.acc[dir] += perSecond(m[dir]) * dt;
+      while (m.acc[dir] >= 1) {
+        m.acc[dir] -= 1;
+        const size = 1.4 + Math.min(1.6, Math.log10(1 + m[dir] / 1024) * 0.8);
+        m.parts.push({ dir, x: Math.random() * 0.04, size, speed: (0.85 + Math.random() * 0.3) / travel });
+      }
+    }
+  } else {
+    m.parts.length = 0;
+  }
+  for (const p of m.parts) p.x += p.speed * dt;
+  m.parts = m.parts.filter(p => p.x < 1);
+  const now = performance.now();
+  m.pings = m.pings.filter(p => now - p.t0 < 1100);
+  m.dash = (m.dash + dt * 28) % 1000;
+}
+
+function drawModel(m) {
+  const ctx = fit(m.cv);
+  if (!ctx) return;
+  const w = m.cv.clientWidth, h = m.cv.clientHeight, mid = h / 2, col = colours();
+  const pad = m.kind === "link" ? 4 : 2;
+  ctx.clearRect(0, 0, w, h);
+  const live = m.kind === "link" ? m.state === "up" : m.state === "ok";
+  const base = m.kind === "link"
+    ? { up: col.ok, starting: col.warn, stopping: col.warn, down: col.bad }[m.state] || col.grey
+    : { ok: col.ok, warn: col.warn, bad: col.bad }[m.state] || col.grey;
+
+  // The wire
+  ctx.lineCap = "round";
+  if (m.kind === "link" && m.state === "down") {
+    ctx.strokeStyle = base; ctx.globalAlpha = 0.55 + 0.25 * Math.sin(performance.now() / 260); ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.moveTo(pad, mid); ctx.lineTo(w * 0.44, mid); ctx.moveTo(w * 0.56, mid); ctx.lineTo(w - pad, mid); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineWidth = 2;
+    const cx = w / 2, r = 4;
+    ctx.beginPath(); ctx.moveTo(cx - r, mid - r); ctx.lineTo(cx + r, mid + r); ctx.moveTo(cx + r, mid - r); ctx.lineTo(cx - r, mid + r); ctx.stroke();
+  } else if (m.kind === "link" && (m.state === "starting" || m.state === "stopping")) {
+    ctx.strokeStyle = base; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = m.state === "starting" ? -m.dash : m.dash;
+    ctx.beginPath(); ctx.moveTo(pad, mid); ctx.lineTo(w - pad, mid); ctx.stroke(); ctx.setLineDash([]);
+  } else if (!live) {
+    ctx.strokeStyle = base; ctx.globalAlpha = m.state === "off" || m.state === "stopped" ? 0.45 : 0.6; ctx.lineWidth = m.kind === "link" ? 2 : 1.5;
+    ctx.setLineDash(m.state === "off" || m.state === "stopped" ? [2, 4] : [4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad, mid); ctx.lineTo(w - pad, mid); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  } else {
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    g.addColorStop(0, col.tx + "66"); g.addColorStop(0.5, base + "55"); g.addColorStop(1, col.rx + "66");
+    ctx.strokeStyle = g; ctx.lineWidth = m.kind === "link" ? 3 : 2;
+    ctx.beginPath(); ctx.moveTo(pad, mid); ctx.lineTo(w - pad, mid); ctx.stroke();
+  }
+
+  // Traffic: sent runs left to right just above the wire, received right to left just below it.
+  const off = m.kind === "link" ? 3 : 2.5;
+  for (const p of m.parts) {
+    const x = p.dir === "tx" ? pad + p.x * (w - 2 * pad) : w - pad - p.x * (w - 2 * pad);
+    const y = mid + (p.dir === "tx" ? -off : off);
+    const c = p.dir === "tx" ? col.tx : col.rx;
+    const fade = Math.min(1, p.x * 8, (1 - p.x) * 8);
+    ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = c;
+    ctx.beginPath(); ctx.arc(x, y, p.size * 1.9, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = fade;
+    ctx.beginPath(); ctx.arc(x, y, p.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Health checks: a ring runs to the far end and back.
+  const now = performance.now();
+  for (const p of m.pings) {
+    const k = (now - p.t0) / 1100, there = k < 0.5, f = there ? k * 2 : 2 - k * 2;
+    const x = pad + f * (w - 2 * pad);
+    ctx.strokeStyle = p.ok ? col.ok : col.bad; ctx.lineWidth = 1.6;
+    ctx.globalAlpha = Math.min(1, (1 - k) * 2.5);
+    ctx.beginPath(); ctx.arc(x, mid, m.kind === "link" ? 5 : 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (document.getElementById("page-tunnels").classList.contains("active")) {
+    for (const m of watched) { stepModel(m, dt); drawModel(m); }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.addEventListener("resize", () => { if (snap) drawSpark(); });
+
+document.getElementById("tunnel-list").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const id = b.dataset.id, act = b.dataset.act;
+  const t = snap?.tunnels.find(x => x.id === id);
+  try {
+    if (act === "start") { await call("StartTunnel", id); say(`${t.name}: starting`); }
+    if (act === "stop") { await call("StopTunnel", id); say(`${t.name}: stopping`); }
+    if (act === "edit") return openDialog(t);
+    if (act === "delete") {
+      if (!confirm(`Delete the tunnel "${t.name}"?`)) return;
+      await call("DeleteTunnel", id); say("Tunnel deleted");
+    }
+    if (act === "test") {
+      testing.add(id); renderTunnels();
+      try { testResults[id] = await call("TestTunnel", id); } finally { testing.delete(id); }
+      say(`${t.name}: test finished`);
+    }
+  } catch (err) {
+    say(String(err?.message ?? err));
+  } finally {
+    renderTunnels();
+  }
+});
+
+// ---- add / edit dialog (File › Add tunnel…) -----------------------------
+const dlg = document.getElementById("dlg");
+function fwdRow(f = {}) {
+  const div = document.createElement("div");
+  div.className = "fwd-row";
+  div.innerHTML = `<input data-k="name" placeholder="e.g. Web app" value="${esc(f.name ?? "")}">
+    <input data-k="port" type="number" min="1" max="65535" value="${f.port ?? ""}">
+    <input data-k="remotePort" type="number" min="1" max="65535" value="${f.remotePort ?? ""}">
+    <input data-k="expect" placeholder="optional" value="${esc(f.expect ?? "")}">
+    <input data-k="enabled" type="checkbox" title="Forward this port" ${f.disabled ? "" : "checked"} style="justify-self:center;align-self:center">
+    <button class="small danger" type="button" title="Remove">✕</button>`;
+  div.querySelector("button").addEventListener("click", () => div.remove());
+  return div;
+}
+function openDialog(t) {
+  editing = t ? t.id : "";
+  document.getElementById("dlg-title").textContent = t ? "Edit tunnel" : "Add tunnel";
+  document.getElementById("f-name").value = t?.name ?? "";
+  document.getElementById("f-group").value = t?.group ?? "";
+  document.getElementById("f-host").value = t?.host ?? snap?.settings.defaultHost ?? "";
+  document.getElementById("f-auto").checked = t ? !!t.autoStart : false;
+  const groups = [...new Set((snap?.tunnels ?? []).map(x => x.group))];
+  document.getElementById("group-list").innerHTML = groups.map(g => `<option value="${esc(g)}">`).join("");
+  const rows = document.getElementById("fwd-rows");
+  rows.innerHTML = "";
+  const list = t ? t.forwards : [{}];
+  for (const f of list) rows.appendChild(fwdRow(t ? { name: f.name, port: f.port, remotePort: f.remotePort, expect: f.expect, disabled: f.disabled } : {}));
+  document.getElementById("dlg-err").textContent = "";
+  dlg.showModal();
+}
+Events.On("menu-add", () => openDialog(null));
+document.getElementById("btn-add-fwd").addEventListener("click", () => document.getElementById("fwd-rows").appendChild(fwdRow({})));
+document.getElementById("dlg-cancel").addEventListener("click", () => dlg.close());
+document.getElementById("dlg-save").addEventListener("click", async () => {
+  const forwards = [...document.querySelectorAll("#fwd-rows .fwd-row")].map(r => {
+    const g = k => r.querySelector(`[data-k="${k}"]`).value;
+    const on = r.querySelector('[data-k="enabled"]').checked;
+    return { name: g("name"), port: parseInt(g("port"), 10) || 0, remotePort: parseInt(g("remotePort"), 10) || 0, expect: g("expect"), disabled: !on };
+  });
+  const cfg = {
+    id: editing, name: document.getElementById("f-name").value, group: document.getElementById("f-group").value,
+    host: document.getElementById("f-host").value, autoStart: document.getElementById("f-auto").checked, forwards,
+  };
+  try {
+    await call("SaveTunnel", cfg);
+    dlg.close();
+    say("Tunnel saved" + (editing ? " (restarted if it was running)" : ""));
+  } catch (err) {
+    document.getElementById("dlg-err").textContent = String(err?.message ?? err);
+  }
+});
+
+// ---- logs page (View › Logs) ---------------------------------------------
+let logLines = [];
+async function refreshLog() {
+  try { logLines = (await call("TailLog", 400)) || []; } catch (e) { logLines = [String(e)]; }
+  renderLog();
+}
+function renderLog() {
+  const filter = document.getElementById("log-filter").value.toLowerCase();
+  const level = document.getElementById("log-level").value;
+  const rank = { alert: 3, warn: 2, good: 1, info: 0 };
+  const lines = logLines.filter(l => {
+    const m = l.match(/\[(alert|warn|good|info)\]/);
+    const lv = m ? m[1] : "info";
+    if (level && rank[lv] < rank[level]) return false;
+    return !filter || l.toLowerCase().includes(filter);
+  });
+  const view = document.getElementById("log-view");
+  view.innerHTML = lines.map(l => {
+    const m = l.match(/\[(alert|warn|good|info)\]/);
+    return `<span class="lvl-${m ? m[1] : "info"}">${esc(l)}</span>`;
+  }).join("\n");
+  view.scrollTop = view.scrollHeight;
+  document.getElementById("log-meta").textContent = `${lines.length} of ${logLines.length} lines · ${snap?.logFile ?? ""}`;
+}
+document.getElementById("log-filter").addEventListener("input", renderLog);
+document.getElementById("log-level").addEventListener("change", renderLog);
+document.getElementById("btn-clear-events").addEventListener("click", async () => { await call("Command", "clear"); });
+
+// ---- Tools › Options… (a dialog, not a page) ------------------------------
+function openOptions() {
+  if (!snap) return;
+  const s = snap.settings;
+  document.querySelectorAll('#theme-radio input').forEach(r => r.checked = r.value === s.theme);
+  document.getElementById("set-poll").value = s.pollSeconds;
+  document.getElementById("set-host").value = s.defaultHost;
+  document.getElementById("set-tray").checked = !!s.startInTray;
+  document.getElementById("set-close-tray").checked = !!s.closeToTray;
+  document.getElementById("set-min-tray").checked = !!s.minimiseToTray;
+  document.getElementById("set-msg").textContent = "";
+  document.getElementById("optDlg").showModal();
+}
+Events.On("menu-options", openOptions);
+Events.On("menu-about", () => {
+  document.getElementById("aboutVersion").textContent = "Version " + (snap?.version || "");
+  document.getElementById("aboutUpdate").textContent = updateLine(upd);
+  document.getElementById("aboutDlg").showModal();
+});
+document.getElementById("aboutOk").addEventListener("click", () => document.getElementById("aboutDlg").close());
+
+// ---- updates ---------------------------------------------------------------
+let upd = null;
+let updLater = "";   // version the banner was dismissed for, until a newer one appears
+function updateLine(u) {
+  if (!u) return "";
+  const when = u.lastCheck && !u.lastCheck.startsWith("0001") ? new Date(u.lastCheck).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";
+  if (u.off) return "Updates are off in this build.";
+  if (u.installing) return `Installing version ${u.latest}…`;
+  if (u.error) return u.error + (when ? ` (${when})` : "");
+  if (!when) return "Not checked for updates yet.";
+  const state = u.available ? `Version ${u.latest} is available.` : u.skipped ? `Version ${u.latest} is skipped after a roll back.` : "Up to date.";
+  return state + ` Last checked ${when}.`;
+}
+function renderUpdate(u) {
+  upd = u;
+  const bar = document.getElementById("updBar");
+  const show = u.installing || (u.available && u.latest !== updLater);
+  bar.hidden = !show;
+  if (show) {
+    document.getElementById("updText").textContent = u.installing
+      ? `Installing version ${u.latest}… Tunnel Control will restart by itself.`
+      : `Version ${u.latest} is ready (you have ${u.current}).` + (u.notes ? " " + u.notes : "");
+    document.getElementById("updText").title = u.notes || "";
+    document.getElementById("updNow").hidden = !!u.installing;
+    document.getElementById("updLater").hidden = !!u.installing;
+  }
+  document.getElementById("aboutCheck").hidden = !!u.off;
+  if (document.getElementById("aboutDlg").open) document.getElementById("aboutUpdate").textContent = updateLine(u);
+}
+async function installUpdate() {
+  say(`Downloading version ${upd?.latest ?? ""}…`);
+  try { await call("InstallUpdate"); say("Restarting into the new version…"); }
+  catch (err) { say(String(err?.message ?? err)); }
+}
+async function checkUpdates() {
+  say("Checking for updates…");
+  try {
+    const u = await call("CheckForUpdates");
+    renderUpdate(u);
+    say(u.off ? "Updates are off in this build" : u.available ? `Version ${u.latest} is ready to install` : `Tunnel Control is up to date (version ${u.current})`);
+  } catch (err) { say(String(err?.message ?? err)); }
+  document.getElementById("aboutUpdate").textContent = updateLine(upd);
+}
+document.getElementById("updNow").addEventListener("click", installUpdate);
+document.getElementById("updLater").addEventListener("click", () => { updLater = upd?.latest ?? ""; document.getElementById("updBar").hidden = true; });
+document.getElementById("aboutCheck").addEventListener("click", checkUpdates);
+Events.On("update", ev => renderUpdate(ev.data));
+Events.On("update-msg", ev => say(ev.data));
+Events.On("menu-rollback", () => {
+  if (!upd?.canRollBack) { say("No previous version is kept yet (one is kept after the first update)"); return; }
+  document.getElementById("rbDlg").showModal();
+});
+document.getElementById("rbNo").addEventListener("click", () => document.getElementById("rbDlg").close());
+document.getElementById("rbYes").addEventListener("click", async () => {
+  document.getElementById("rbDlg").close();
+  say("Rolling back…");
+  try { await call("RollBack"); } catch (err) { say(String(err?.message ?? err)); }
+});
+document.getElementById("theme-radio").addEventListener("change", e => applyTheme(e.target.value));
+document.getElementById("optCancel").addEventListener("click", () => {
+  if (snap) applyTheme(snap.settings.theme); // drop an unsaved theme preview
+  document.getElementById("optDlg").close();
+});
+document.getElementById("optForm").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const theme = document.querySelector('#theme-radio input:checked')?.value ?? "system";
+  const settings = { theme, pollSeconds: parseInt(document.getElementById("set-poll").value, 10) || 0, defaultHost: document.getElementById("set-host").value.trim(), startInTray: document.getElementById("set-tray").checked, closeToTray: document.getElementById("set-close-tray").checked, minimiseToTray: document.getElementById("set-min-tray").checked };
+  try {
+    await call("SaveSettings", settings);
+    document.getElementById("optDlg").close();
+    say("Options saved");
+  } catch (err) {
+    document.getElementById("set-msg").textContent = String(err?.message ?? err);
+  }
+});
+
+// ---- live state ----------------------------------------------------------
+function render(s) {
+  snap = s;
+  document.title = "Tunnel Control v" + s.version;
+  applyTheme(s.settings.theme);
+  document.getElementById("paused").style.display = s.paused ? "" : "none";
+  const up = s.tunnels.filter(t => t.state === "up").length;
+  document.getElementById("summary").textContent = `v${s.version} · ${up} of ${s.tunnels.length} tunnel${s.tunnels.length === 1 ? "" : "s"} up`;
+  if (!document.getElementById("dlg").open) renderTunnels();
+  if (document.getElementById("page-logs").classList.contains("active")) renderLog();
+}
+Events.On("state", ev => render(ev.data));
+render(await call("GetSnapshot"));
+renderUpdate(await call("GetUpdateStatus"));
+// The publisher named by the build (build/brand.json); the status-bar mark and About line stay hidden without one.
+try {
+  const b = await call("GetBrand");
+  if (b?.publisher) {
+    document.querySelectorAll("[data-publisher]").forEach(e => e.textContent = b.publisher);
+    document.getElementById("brandmark").hidden = false;
+    document.getElementById("aboutPublisher").hidden = false;
+  }
+} catch { /* an older page or a failed call: no publisher shown */ }
+showPage((location.hash || "#tunnels").slice(1));
+setInterval(() => { if (document.getElementById("page-logs").classList.contains("active")) refreshLog(); }, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Go and app build output
+*.test
+*.out
+*.exe
+*.syso
+build/release/
+build/windows/info.generated.json
+build/windows/wails.exe.generated.manifest
+
+# Node (tools only)
+node_modules/
+*.log
+
+# local agent and MCP settings (may hold keys)
+.mcp.json
+.claude/
+
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+id_rsa
+id_ed25519
+.netrc
+secrets/
+.secrets/

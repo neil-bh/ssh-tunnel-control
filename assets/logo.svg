@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Rounded tile -->
+  <rect x="32" y="32" width="960" height="960" rx="220" ry="220" fill="#101318"/>
+  <rect x="32" y="32" width="960" height="960" rx="220" ry="220" fill="none" stroke="#2a313b" stroke-width="8"/>
+  <!-- Ground line -->
+  <rect x="170" y="760" width="684" height="26" rx="13" fill="#2a313b"/>
+  <!-- Tunnel arch -->
+  <path d="M 250 772 L 250 500 A 262 262 0 0 1 774 500 L 774 772" fill="none" stroke="#3fbf74" stroke-width="72" stroke-linejoin="round"/>
+  <!-- Signal dot travelling through the tunnel -->
+  <circle cx="512" cy="622" r="54" fill="#6aa8ff"/>
+  <circle cx="512" cy="622" r="92" fill="none" stroke="#6aa8ff" stroke-opacity="0.35" stroke-width="16"/>
+</svg>

@@ -1,0 +1,10 @@
+{
+  "app": "tunnel",
+  "entries": [
+    {"version": "0.1.0", "date": "2026-12-23", "title": "First public version",
+     "notes": ["Runs your SSH tunnels from the system tray: groups, start and stop, auto-start and auto-reconnect.",
+               "Checks every forward: an HTTP check for Rojo dev servers (it also says when the wrong project answers), a connection check for the rest.",
+               "Shows live traffic, connections and latency, with a log page.",
+               "Installs itself per user, with an Uninstall entry, and updates itself from this project's releases after checking each download's size and SHA-256."]}
+  ]
+}
