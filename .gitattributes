@@ -2,3 +2,5 @@
 * text=auto eol=lf
 *.png binary
 *.ico binary
+# Scripts keep LF line endings in every checkout (a CRLF shebang kills the gate in a helper's worktree)
+tools/* text eol=lf
