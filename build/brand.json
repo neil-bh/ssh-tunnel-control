@@ -1,0 +1,13 @@
+{
+  "publisher": "Tunnel Control contributors",
+  "startMenuFolder": "",
+  "appID": "TunnelControl",
+  "instanceID": "io.github.neil-bh.tunnel-control",
+  "updateManifestURL": "https://raw.githubusercontent.com/neil-bh/ssh-tunnel-control/main/releases/latest.json",
+  "updateAssetPrefix": "https://github.com/neil-bh/ssh-tunnel-control/releases/download/",
+  "serverUpdates": false,
+  "defaultSSHHost": "",
+  "seedTunnels": [],
+  "reportURL": "",
+  "reportHeaders": {}
+}

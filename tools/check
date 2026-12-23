@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# check: the gate. Run it before a pull request.
+#   THIRD_PARTY_NOTICES.md matches the dependencies (tools/notices)
+#   bash syntax of the scripts
+#   scripts/manifest.js and scripts/info.js put a brand's identity and publisher in place
+#   go vet for Windows, the platform-neutral packages with -race, and the main package with purego
+# Needs node, and go on PATH (or GO_BIN=<directory holding go>). -race also needs a C compiler.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[[ -n "${GO_BIN:-}" ]] && export PATH="$GO_BIN:$PATH"
+command -v node >/dev/null || { echo "check: node is not on PATH" >&2; exit 1; }
+command -v go >/dev/null || { echo "check: go is not on PATH (or set GO_BIN)" >&2; exit 1; }
+
+start=$(date +%s)
+step() { printf -- '-- %s\n' "$*"; }
+
+step "third-party notices are current"
+tools/notices --check
+
+step "scripts: bash and node syntax"
+bash -n scripts/build-windows.sh tools/check tools/release
+for f in scripts/*.js; do node --check "$f"; done
+
+step "build identity: manifest.js and info.js swap in a brand's instanceID and publisher"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+cat >"$tmp/brand.json" <<'JSON'
+{"instanceID": "org.example.check-id", "publisher": "Check \"Publisher\" & Co"}
+JSON
+node scripts/manifest.js "$tmp/brand.json" build/windows/wails.exe.manifest "$tmp/manifest"
+node scripts/info.js "$tmp/brand.json" build/windows/info.json "$tmp/info.json" 9.8.7
+node -e '
+const fs = require("fs"), [dir] = process.argv.slice(1);
+const fail = (m) => { console.error("check: " + m); process.exit(1); };
+const m = fs.readFileSync(dir + "/manifest", "utf8"), orig = fs.readFileSync("build/windows/wails.exe.manifest", "utf8");
+const ids = [...m.matchAll(/<assemblyIdentity\b[^>]*?\sname="([^"]*)"/g)].map(x => x[1]);
+const origIds = [...orig.matchAll(/<assemblyIdentity\b[^>]*?\sname="([^"]*)"/g)].map(x => x[1]);
+if (ids[0] !== "org.example.check-id") fail("manifest.js did not set the app identity: " + ids[0]);
+if (ids.slice(1).join() !== origIds.slice(1).join()) fail("manifest.js changed a dependency identity");
+const info = JSON.parse(fs.readFileSync(dir + "/info.json", "utf8")), s = info.info["0000"];
+if (s.CompanyName !== "Check \u0022Publisher\u0022 & Co" || s.FileVersion !== "9.8.7" || info.fixed.file_version !== "9.8.7")
+  fail("info.js did not fill the publisher and version: " + JSON.stringify(s));
+if (JSON.stringify(info).includes("PLACEHOLDER")) fail("info.js left a placeholder");
+' "$tmp"
+if node scripts/info.js "$tmp/brand.json" build/windows/info.json "$tmp/x.json" dev 2>/dev/null; then
+  echo "check: info.js accepted a version that is not x.y.z" >&2; exit 1
+fi
+echo "identity swap: ok"
+
+step "go vet (windows)"
+GOOS=windows go vet . ./build/... ./internal/...
+step "go test -race ./build/... ./internal/..."
+# TC_CORE_BRAND=1 also runs the tests that check the committed core build/brand.json is neutral (a branded build
+# changes that file, so scripts/build-windows.sh leaves them out).
+TC_CORE_BRAND=1 go test -race -count=1 ./build/... ./internal/...
+step "go test -tags purego ."
+TC_CORE_BRAND=1 CGO_ENABLED=0 go test -count=1 -tags purego .
+
+echo "check: PASS in $(( $(date +%s) - start ))s"
