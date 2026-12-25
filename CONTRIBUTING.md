@@ -2,7 +2,7 @@
 
 Thank you for helping. This is a small project, and small, well-tested changes are welcome most. You do not need
 to ask before fixing a bug or improving the docs; for something larger, or anything that changes a file format, a
-flag or a `brand.json` field, open an idea issue or a thread in [Discussions](https://github.com/neil-bh/ssh-tunnel-control/discussions) first, so nobody
+flag or a `brand.json` field, open an idea issue or a thread in [Discussions](https://github.com/neil-bh/tunnel-control-core/discussions) first, so nobody
 builds something that cannot be merged. Please read the [Code of Conduct](CODE_OF_CONDUCT.md). Questions go to
 [SUPPORT.md](SUPPORT.md).
 

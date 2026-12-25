@@ -51,7 +51,7 @@ The environment variable `TUNNELCONTROL_REPORT_URL` can only narrow this, on one
 ## Reporting a vulnerability
 
 Please report privately, through a
-[GitHub security advisory](https://github.com/neil-bh/ssh-tunnel-control/security/advisories/new) on this repository (Security tab, "Report a
+[GitHub security advisory](https://github.com/neil-bh/tunnel-control-core/security/advisories/new) on this repository (Security tab, "Report a
 vulnerability"). Do not open a public issue for it. Say which version (Help › About) and how to reproduce it.
 
 Only the newest release is supported with fixes while the project is below 1.0. This is a small project looked
