@@ -98,7 +98,7 @@ the line to remove: ssh would otherwise take the port first.
 
 The app is **Windows only** (Windows 10 or 11, with the Microsoft Edge WebView2 runtime, which Windows 11 has).
 Download `TunnelControl-<version>.exe` from the
-[Releases page](https://github.com/neil-bh/ssh-tunnel-control/releases) and run it. If no release is listed yet,
+[Releases page](https://github.com/neil-bh/tunnel-control-core/releases) and run it. If no release is listed yet,
 build it from source (below).
 
 The exe is its own installer. It copies itself to `%LOCALAPPDATA%\Programs\Tunnel Control\`, adds a Start menu
