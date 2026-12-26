@@ -12,7 +12,7 @@ control, repeatable, and made from a core version you chose.
 ## How the core works
 
 A Windows tray app runs one `ssh -N` per tunnel, owns each forward's local port, relays and counts the traffic,
-and checks every forward. The [README](../README.md#how-it-works) has the full picture. What matters here is where
+and checks every forward. The [How it works](HOW-IT-WORKS.md) page has the full picture. What matters here is where
 the core reads something from outside its own code:
 
 | The core reads | From | When | Default when absent |
@@ -25,8 +25,8 @@ the core reads something from outside its own code:
 | hosts, users and keys | your own `%USERPROFILE%\.ssh\config` | run | a tunnel cannot connect |
 | the install report address, on one computer | the environment variable `TUNNELCONTROL_REPORT_URL` | run | the build's `reportURL` |
 
-These are the core's **extension points**. The README's
-[Shipping your own build](../README.md#shipping-your-own-build) explains each `brand.json` field. The
+These are the core's **extension points**.
+[Shipping your own build](BRANDING.md) explains each `brand.json` field. The
 [CHANGELOG](../CHANGELOG.md) says when an extension point changes; before version 1.0 the file formats, flags and
 `brand.json` fields may still change.
 
@@ -91,7 +91,7 @@ Keys are not in it: SSH keys stay in the user's own ssh setup, which the app nev
 
 ## Start your own overlay
 
-You need what a [build from source](../README.md#or-build-it-from-source) needs: Go (the version in `go.mod`),
+You need what a [build from source](INSTALL.md#or-build-it-from-source) needs: Go (the version in `go.mod`),
 Node.js and the Wails 3 command line, on Linux or anywhere else with bash.
 
 ```bash
@@ -155,7 +155,7 @@ echo "built dist/TunnelControl.exe from core $sha"
 Then:
 
 1. Edit `overlay/brand.json`. The fields are explained in
-   [Shipping your own build](../README.md#shipping-your-own-build). Decide these three before a first build:
+   [Shipping your own build](BRANDING.md). Decide these three before a first build:
    - **Updates.** As copied, your build would be offered this repository's releases, and an update would replace
      it with the public build. Set `updateManifestURL` and `updateAssetPrefix` to your own, or make both empty.
    - **Ids.** Give `appID` and `instanceID` values of your own if your build should be a separate entry in
@@ -171,7 +171,7 @@ Then:
 
    `GO_BIN` (the directory holding `go`) and `WAILS3` (the path to `wails3`) name the tools if they are not on
    `PATH`. The result is `dist/TunnelControl.exe`.
-3. Copy the exe to a Windows PC and run it. It installs itself, as the [README](../README.md#install) describes.
+3. Copy the exe to a Windows PC and run it. It installs itself, as [INSTALL.md](INSTALL.md) describes.
    Like every build of this project it is unsigned.
 
 Keep the overlay **private** if it holds host names, addresses or anything else about your systems. Remember that

@@ -8,10 +8,13 @@ builds something that cannot be merged. Please read the [Code of Conduct](CODE_O
 
 ## Where help is wanted
 
-- **A version for macOS or Linux.** The app is Windows only today; `internal/` is platform-neutral.
-- **More checks** for forwards, each with a test.
-- **Testing on other setups**: Windows 10, other SSH servers, unusual ssh configs.
-- **Docs**: anything that confused you is worth a pull request.
+- **A version for macOS or Linux.** The app is Windows only today. The supervisor, relay and checks in `internal/`
+  are platform-neutral Go; the window, tray and installer need a macOS or Linux home.
+- **More checks** for forwards: a plain HTTP status check, or one you need, each with a test in `internal/monitor`.
+- **Testing on other setups**: Windows 10 as well as 11, other SSH servers, unusual ssh configs. A report that says
+  "it works" is useful too.
+- **Docs**: clearer setup steps, or a fix for anything that confused you. The README stays short; detail goes in
+  the pages under `docs/`.
 
 ## Before a pull request
 
