@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 
 ## [Unreleased]
 
+### Docs
+- `docs/OVERLAY.md`: how to customise Tunnel Control with a private overlay on the core, and how to contribute to
+  the core while keeping the overlay private. The README has a "Make it yours" section.
+- The README is shorter and opens with a screenshot. Its detail moved to pages under `docs/`: `INSTALL.md`,
+  `USAGE.md` (with screenshots), `HOW-IT-WORKS.md`, `LIMITS.md` and `BRANDING.md`.
+- `docs/BRANDING.md` corrects the old README: a build with a changed update prefix or `VERSION` needs
+  `releases/latest.json` removed or replaced first, or the test `TestCommittedManifest` stops it.
+
 ## [0.1.0] - 2026-12-23
 
 First public version. File formats, flags and `build/brand.json` fields may still change before 1.0.
