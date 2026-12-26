@@ -12,6 +12,7 @@ their traffic at a glance.**
 
 [How it works](#how-it-works) &nbsp;|&nbsp;
 [Install](#install) &nbsp;|&nbsp;
+[Make it yours](#make-it-yours) &nbsp;|&nbsp;
 [Limits](#honest-limits) &nbsp;|&nbsp;
 [Contribute](#contributing-and-community) &nbsp;|&nbsp;
 [Sponsor](https://github.com/sponsors/neil-bh)
@@ -71,6 +72,15 @@ needs SSH key (or agent) authentication. See [Honest limits](#honest-limits).
 ```
 
 </details>
+
+## Make it yours
+
+This repository is the **core**: the whole product, with nothing in it that belongs to one person or one machine.
+Your name on the build, your update address and the tunnels a new install starts with can live in a small private
+repository on top of it, an **overlay**, which pins a core version and builds the two together. You never need to
+fork the core just to customise it, and you can still send improvements back: general changes come here as pull
+requests while your overlay stays private. [docs/OVERLAY.md](docs/OVERLAY.md) explains how that works, shows what
+the maintainer's own overlay contains, and starts yours with a short build script.
 
 ## Quick start
 

@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Versions follow `VERSIO
 
 ## [Unreleased]
 
+### Docs
+- `docs/OVERLAY.md`: how to customise Tunnel Control with a private overlay on the core, and how to contribute to
+  the core while keeping the overlay private. The README has a "Make it yours" section.
+
 ## [0.1.0] - 2026-12-23
 
 First public version. File formats, flags and `build/brand.json` fields may still change before 1.0.
