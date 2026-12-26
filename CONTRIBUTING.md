@@ -39,7 +39,7 @@ tested with the `purego` tag so no GTK is needed.
 ## Licence of contributions
 
 By contributing you agree that your contribution is licensed under the [MIT licence](LICENSE) of this
-repository. You keep your copyright; the project's notice is "Tunnel Control contributors".
+repository. You keep your copyright; the project's notice is "One Development and Tunnel Control contributors".
 
 ## Third-party notices
 
